@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VimDict – Sổ từ vựng</title>
+<link rel="stylesheet" href="vocab.css">
+</head>
+<body>
+<header>
+  <h1>Sổ từ vựng <span id="count"></span></h1>
+  <div class="tools">
+    <input id="filter" type="search" placeholder="Lọc theo từ, nghĩa, ví dụ, ghi chú…">
+    <select id="sort">
+      <option value="updated">Mới sửa</option>
+      <option value="created">Mới thêm</option>
+      <option value="word">A → Z</option>
+    </select>
+    <button id="add">+ Thêm từ</button>
+  </div>
+  <div class="tools">
+    <span class="lbl">Xuất file:</span>
+    <button data-exp="md">Markdown</button>
+    <button data-exp="csv">CSV</button>
+    <button data-exp="anki">Anki (TSV)</button>
+    <button data-exp="json">JSON (sao lưu)</button>
+    <span class="lbl">Nhập:</span>
+    <button id="import">JSON…</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+</header>
+<main id="list"></main>
+<script type="module" src="vocab-page.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VimDict</title>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body tabindex="-1">
+<div id="app">
+  <div id="bar">
+    <span class="prompt">/</span>
+    <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Nhập từ… (vi: / en: để ép ngôn ngữ)">
+  </div>
+  <div id="tabs" role="tablist"></div>
+  <div id="pron" hidden></div>
+  <div id="results" tabindex="-1"></div>
+  <div id="status">
+    <span id="mode" class="mode insert">INSERT</span>
+    <span id="pending"></span>
+    <span id="hint">Enter tra · Esc → NORMAL · ? trợ giúp</span>
+  </div>
+  <div id="editor" hidden>
+    <h3 id="edTitle"></h3>
+    <label>Nghĩa (mỗi dòng một nghĩa)</label><textarea id="edMeanings" rows="3"></textarea>
+    <label>Câu ví dụ (mỗi dòng một câu)</label><textarea id="edExamples" rows="4"></textarea>
+    <label>Ghi chú</label><textarea id="edNote" rows="2"></textarea>
+    <p class="eh"><kbd>Ctrl-Enter</kbd> lưu · <kbd>Esc</kbd> hủy · <kbd>Tab</kbd> sang ô kế</p>
+  </div>
+  <div id="help" hidden>
+    <h3>Phím tắt (NORMAL)</h3>
+    <table>
+      <tr><td><kbd>j</kbd> <kbd>k</kbd></td><td>mục kế / trước (có số: <kbd>5j</kbd>)</td></tr>
+      <tr><td><kbd>Ctrl-d</kbd> <kbd>Ctrl-u</kbd></td><td>cuộn nửa trang</td></tr>
+      <tr><td><kbd>gg</kbd> <kbd>G</kbd></td><td>đầu / cuối</td></tr>
+      <tr><td><kbd>h</kbd> <kbd>l</kbd> · <kbd>gT</kbd> <kbd>gt</kbd> · <kbd>Tab</kbd></td><td>chuyển nguồn</td></tr>
+      <tr><td><kbd>/</kbd> <kbd>i</kbd> <kbd>a</kbd></td><td>nhập từ mới (INSERT)</td></tr>
+      <tr><td><kbd>I</kbd></td><td>xóa ô nhập rồi nhập</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>tra gợi ý đang chọn</td></tr>
+      <tr><td><kbd>yy</kbd> <kbd>yw</kbd> <kbd>ya</kbd></td><td>copy mục / từ khóa / cả tab</td></tr>
+      <tr><td><kbd>p</kbd> <kbd>P</kbd></td><td>phát âm giọng Mỹ (p) / giọng Anh (P)</td></tr>
+      <tr><td><kbd>m</kbd></td><td>lưu từ (kèm nghĩa đang chọn) vào sổ từ</td></tr>
+      <tr><td><kbd>e</kbd></td><td>thêm ví dụ / ghi chú cho từ</td></tr>
+      <tr><td><kbd>E</kbd></td><td>mở sổ từ vựng</td></tr>
+      <tr><td><kbd>o</kbd></td><td>mở trang nguồn trong tab mới</td></tr>
+      <tr><td><kbd>r</kbd></td><td>tra lại</td></tr>
+      <tr><td><kbd>q</kbd> <kbd>Esc</kbd></td><td>đóng</td></tr>
+      <tr><td><kbd>?</kbd></td><td>bật / tắt bảng này</td></tr>
+    </table>
+    <p>Tiền tố <code>vi:</code> hoặc <code>en:</code> để ép chiều tra.</p>
+  </div>
+</div>
+<script type="module" src="ui.js"></script>
+</body>
+</html>

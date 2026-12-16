@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "priority": 1,
+    "action": {
+      "type": "modifyHeaders",
+      "requestHeaders": [
+        { "header": "Referer", "operation": "set", "value": "https://www.ldoceonline.com/" }
+      ]
+    },
+    "condition": {
+      "regexFilter": "^https://(www\\.ldoceonline\\.com|d27ucmmhxk51xv\\.cloudfront\\.net)/media/english/",
+      "resourceTypes": ["media", "xmlhttprequest", "other"]
+    }
+  }
+]

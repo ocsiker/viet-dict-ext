@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>VimDict – Cài đặt</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 720px; margin: 32px auto; padding: 0 16px; }
+  h1 { font-size: 22px; } h2 { font-size: 16px; margin-top: 28px; }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  input[type=text], textarea { width: 100%; padding: 8px; font: 13px ui-monospace, monospace; box-sizing: border-box; }
+  textarea { height: 180px; }
+  small { color: #888; display: block; margin-top: 4px; }
+  button { margin-top: 16px; padding: 8px 18px; font-size: 14px; cursor: pointer; }
+  #msg { margin-left: 12px; color: #16a34a; }
+</style>
+</head>
+<body>
+<h1>VimDict – Cài đặt</h1>
+
+<h2>Phím tắt</h2>
+<p>Đổi tại <code>vivaldi://extensions/shortcuts</code> (hoặc <code>chrome://extensions/shortcuts</code>). Mặc định: <b>Alt+Z</b> mở hộp tra từ; <b>Alt+Shift+Z</b> mở cửa sổ riêng.</p>
+
+<h2>Phát âm và sổ từ vựng</h2>
+<label style="font-weight:400"><input type="checkbox" id="autoplay"> Tự động phát âm khi tra từ tiếng Anh</label>
+<p><a href="vocab.html" target="_blank">Mở sổ từ vựng</a> (cũng mở được bằng phím <b>E</b> khi đang tra từ).</p>
+
+<h2>Nguồn từ điển Anh–Việt / Việt–Anh (trang web)</h2>
+<label for="srcEn">Anh → Việt (mỗi dòng một nguồn, thử từ trên xuống)</label>
+<textarea id="srcEn" style="height:100px" wrap="off"></textarea>
+<label for="srcVi">Việt → Anh</label>
+<textarea id="srcVi" style="height:80px" wrap="off"></textarea>
+<small><code>{q}</code> = từ khóa đã mã hóa URL; <code>{q_}</code> = như trên nhưng khoảng trắng thành "_". Nếu đổi sang tên miền khác, trình duyệt sẽ hỏi cấp quyền truy cập.</small>
+
+<button id="save">Lưu</button><span id="msg"></span>
+<script src="options.js"></script>
+</body>
+</html>
