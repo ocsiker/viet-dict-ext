@@ -19,7 +19,10 @@
     "https://www.vdict.com/*",
     "https://vtudien.com/*",
     "https://vi.wiktionary.org/*",
-    "https://api.dictionaryapi.dev/*"
+    "https://api.dictionaryapi.dev/*",
+    "https://dict.youdao.com/*",
+    "https://translate.google.com/*",
+    "https://ssl.gstatic.com/*"
   ],
   "optional_host_permissions": ["https://*/*", "http://*/*"],
   "declarative_net_request": {

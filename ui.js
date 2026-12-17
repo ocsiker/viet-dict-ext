@@ -1,5 +1,6 @@
 import { SOURCES, lookup, getPron, parseQuery } from './providers.js';
 import { getWord, putWord, newEntry, addUnique, lines } from './vocab.js';
+import { getAudio, cached } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const input = $('#q');
@@ -26,6 +27,9 @@ const state = {
   pron: null,    // { ipa: [], audio: [{url,label}] }
   saved: null,   // mục sổ từ của từ đang tra
   autoplay: false,
+  pronWait: null,  // Promise: xong khi Longman + dictionaryapi trả về (tối đa 4 giây)
+  audioSrc: {},
+  audioErr: {},    // lý do lỗi từng nguồn, hiện khi rê chuột lên nút    // { US: 'Longman' | 'Youdao' | … | 'lỗi' }
   count: ''
 };
 let pendingTimer = null;
@@ -196,51 +200,76 @@ function tts(label, why) {
   if (voices.length) flash('▶ ' + label + ' (giọng máy' + (why ? ' · ' + why : '') + ')');
 }
 
-// Trả về { ok, why }. Thử phát trực tiếp; nếu lỗi thì tải về (nguồn chặn hotlink/CORS) rồi phát.
-function tryAudio(src) {
-  return new Promise((resolve) => {
-    const a = new Audio();
-    audioEl = a;
-    a.preload = 'auto';
-    a.onerror = () => resolve({ ok: false, why: 'không tải được file' + (a.error ? ' (mã ' + a.error.code + ')' : '') });
-    a.src = src;
-    a.play().then(() => resolve({ ok: true })).catch((e) => resolve({ ok: false, why: e.name === 'NotAllowedError' ? 'trình duyệt chặn tự phát' : e.name }));
-  });
+// Ứng viên theo thứ tự: file của Longman, rồi dictionaryapi.dev (audio.js tự thêm Youdao, Google).
+function candidates(label) {
+  const list = state.pron ? state.pron.audio : [];
+  return list.filter((x) => x.label === label).map((x) => ({
+    url: x.url,
+    src: /ldoceonline|cloudfront/.test(x.url) ? 'Longman' : 'dictionaryapi'
+  }));
 }
 
-async function playUrl(url) {
-  if (audioEl) audioEl.pause();
-  let r = await tryAudio(url);
-  if (r.ok) return r;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return { ok: false, why: 'HTTP ' + res.status };
-    const blob = await res.blob();
-    if (!blob.size) return { ok: false, why: 'file rỗng' };
-    r = await tryAudio(URL.createObjectURL(blob));
-  } catch (e) { /* giữ lý do của lần thử đầu */ }
-  return r;
+function playBlob(blob) {
+  if (audioEl) { audioEl.pause(); URL.revokeObjectURL(audioEl.src); }
+  const a = new Audio(URL.createObjectURL(blob));
+  audioEl = a;
+  return a.play().then(() => null, (e) => (e.name === 'NotAllowedError' ? 'trình duyệt chặn tự phát' : 'không giải mã được file (' + e.name + ')'));
 }
+
+const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
 
 async function play(label) {
-  const list = state.pron ? state.pron.audio : [];
-  const a = list.find((x) => x.label === label);
-  if (!a) return tts(label, 'không có file ' + label);
-  const r = await playUrl(a.url);
-  if (r.ok) flash('▶ ' + label);
-  else tts(label, r.why);
+  const { q, lang } = queryWord();
+  if (!q || lang !== 'en') return;
+  speechSynthesis.cancel();
+  // Có sẵn trong bộ nhớ đệm -> phát ngay, không chờ trang từ điển
+  let got = await cached(q, label);
+  if (!got) {
+    flash('… đang tải âm thanh ' + label);
+    if (state.pronWait) await withTimeout(state.pronWait, 4000);
+    if (queryWord().q !== q) return;
+    try { got = await getAudio(q, label, candidates(label)); }
+    catch (e) {
+      state.audioSrc[label] = 'lỗi';
+      state.audioErr[label] = e.message;
+      renderPron();
+      const other = label === 'US' ? 'UK' : 'US';
+      const alt = (await cached(q, other)) || (await getAudio(q, other, candidates(other)).catch(() => null));
+      if (alt && !(await playBlob(alt.blob))) {
+        flash('Không có file ' + label + ' → phát giọng ' + other + ' · ' + alt.src + ' (rê chuột lên nút ' + label + ' xem lý do)');
+        return;
+      }
+      return tts(label, 'mọi nguồn lỗi — ' + e.message);
+    }
+  }
+  const err = await playBlob(got.blob);
+  if (err) return tts(label, err);
+  state.audioSrc[label] = got.src;
+  renderPron();
+  flash('▶ ' + label + ' · ' + got.src + (got.cached ? ' (đã lưu)' : ''));
+}
+
+// Tải sẵn cả hai giọng ngay sau khi tra, để bấm p / P là phát ngay và lỗi mạng được thử lại sớm.
+async function prefetch(q) {
+  if (state.pronWait) await withTimeout(state.pronWait, 4000);
+  for (const label of ['US', 'UK']) {
+    if (queryWord().q !== q) return;
+    getAudio(q, label, candidates(label)).then(
+      (r) => { if (queryWord().q === q) { state.audioSrc[label] = r.src; renderPron(); } },
+      (e) => { if (queryWord().q === q) { state.audioSrc[label] = 'lỗi'; state.audioErr[label] = e.message; renderPron(); } }
+    );
+  }
 }
 
 function mergePron(p, front) {
   if (!p) return;
   const cur = state.pron || { ipa: [], audio: [] };
   (p.ipa ? [].concat(p.ipa) : []).forEach((x) => { if (x && !cur.ipa.includes(x)) cur.ipa.push(x); });
-  const add = (p.audio || []).filter((a) => !cur.audio.some((b) => b.url === a.url || (b.label !== 'Audio' && b.label === a.label)));
+  // Giữ mọi file (chỉ bỏ trùng URL); file Longman luôn đứng trước để được thử đầu tiên.
+  const add = (p.audio || []).filter((a) => !cur.audio.some((b) => b.url === a.url));
   cur.audio = front ? add.concat(cur.audio) : cur.audio.concat(add);
-  const first = !state.pron;
   state.pron = cur;
   renderPron();
-  if (first && state.autoplay) play('US');
 }
 
 function renderPron() {
@@ -252,9 +281,10 @@ function renderPron() {
   const p = state.pron;
   if (p && p.ipa.length) pronEl.append(el('span', 'ipa', p.ipa.join('  ')));
   ['US', 'UK'].forEach((lb) => {
-    const has = p && p.audio.some((x) => x.label === lb);
-    const b = el('button', 'snd', '▶ ' + lb + (lb === 'US' ? ' (p)' : ' (P)') + (has ? '' : ' ·máy'));
-    b.title = has ? p.audio.find((x) => x.label === lb).url : 'Không có file, dùng giọng máy';
+    const src = state.audioSrc[lb];
+    const tag = !src ? ' ·…' : src === 'lỗi' ? ' ·máy' : ' ·' + src;
+    const b = el('button', 'snd', '▶ ' + lb + (lb === 'US' ? ' (p)' : ' (P)') + tag);
+    b.title = !src ? 'Đang tải file âm thanh' : src === 'lỗi' ? 'Không tải được file ' + lb + ' (bấm để thử lại):\n' + (state.audioErr[lb] || '').split(' | ').join('\n') : 'File từ ' + src;
     b.addEventListener('mousedown', (e) => { e.preventDefault(); play(lb); });
     pronEl.append(b);
   });
@@ -340,7 +370,16 @@ async function runSearch(raw) {
   renderPron();
   refreshSaved();
   setMode('normal');
-  if (queryWord().lang === 'en') getPron(queryWord().q).then((p) => { if (state.q === q) mergePron(p); });
+  state.audioSrc = {};
+  state.audioErr = {};
+  let ldoceDone;
+  const ldoceP = new Promise((r) => { ldoceDone = r; });
+  if (queryWord().lang === 'en') {
+    const pronP = getPron(queryWord().q).then((p) => { if (state.q === q) mergePron(p); });
+    state.pronWait = Promise.allSettled([pronP, ldoceP]);
+    const word = queryWord().q;
+    prefetch(word).then(() => { if (state.autoplay && queryWord().q === word) play('US'); });
+  } else state.pronWait = null;
 
   SOURCES.forEach((s, i) => {
     lookup(s.id, q).then(
@@ -349,7 +388,10 @@ async function runSearch(raw) {
     ).then((r) => {
       if (state.q !== q) return; // đã có truy vấn mới
       state.results[i] = r;
-      if (s.id === 'ldoce' && r && (r.audio || r.ipa)) mergePron({ ipa: r.ipa, audio: r.audio }, true);
+      if (s.id === 'ldoce') {
+        if (r && (r.audio || r.ipa)) mergePron({ ipa: r.ipa, audio: r.audio }, true);
+        ldoceDone();
+      }
       render();
     });
   });
