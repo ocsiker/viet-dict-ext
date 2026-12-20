@@ -23,6 +23,7 @@ const state = {
   results: SOURCES.map(() => null),
   cursor: SOURCES.map(() => 0),
   mode: 'insert',
+  vis: null,     // chế độ VISUAL: chỉ số mục làm điểm neo, null = tắt
   pending: '',   // 'g' | 'y'
   pron: null,    // { ipa: [], audio: [{url,label}] }
   saved: null,   // mục sổ từ của từ đang tra
@@ -75,6 +76,7 @@ function itemText(it) {
 /* ---------- chế độ ---------- */
 function setMode(m) {
   state.mode = m;
+  state.vis = null;
   modeEl.textContent = m.toUpperCase();
   modeEl.className = 'mode ' + m;
   clearPending();
@@ -160,6 +162,10 @@ function setCursor(i, scroll = true) {
   i = Math.max(0, Math.min(list.length - 1, i));
   state.cursor[state.tab] = i;
   list.forEach((n, k) => n.classList.toggle('cur', k === i));
+  if (state.vis != null) {
+    const a = Math.min(state.vis, i), b = Math.max(state.vis, i);
+    list.forEach((n, k) => n.classList.toggle('sel', k >= a && k <= b));
+  } else list.forEach((n) => n.classList.remove('sel'));
   if (scroll) {
     const n = list[i];
     if (i === 0) box.scrollTop = 0;
@@ -173,6 +179,7 @@ function currentItem() {
 }
 
 function switchTab(i) {
+  state.vis = null;
   const n = SOURCES.length;
   state.tab = ((i % n) + n) % n;
   state.userSwitched = true;
@@ -354,6 +361,35 @@ function onEditKey(e) {
   else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); closeEditor(true); }
 }
 
+/* ---------- VISUAL: chọn nhiều mục rồi copy ---------- */
+function setVisual(on) {
+  state.vis = on ? state.cursor[state.tab] : null;
+  modeEl.textContent = on ? 'VISUAL' : 'NORMAL';
+  modeEl.className = 'mode ' + (on ? 'visual' : 'normal');
+  setCursor(state.cursor[state.tab], false);
+  if (on) flash('VISUAL · j/k mở rộng · y hoặc Enter copy · Esc hủy');
+  else updateHint();
+}
+
+function copyVisual() {
+  const r = state.results[state.tab];
+  if (!r || !r.items || state.vis == null) return setVisual(false);
+  const c = state.cursor[state.tab];
+  const a = Math.min(state.vis, c), b = Math.max(state.vis, c);
+  const txt = r.items.slice(a, b + 1).filter((x) => x.type !== 'text').map(itemText).join('\n');
+  setVisual(false);
+  copy(txt);
+}
+
+// v: có chữ đang bôi đen bằng chuột -> copy đúng đoạn đó; không thì vào/ra chế độ VISUAL
+function onV() {
+  if (state.vis != null) return copyVisual();
+  const sel = (window.getSelection() || '').toString().trim();
+  if (sel) { copy(sel); window.getSelection().removeAllRanges(); return; }
+  if (!currentItem()) return;
+  setVisual(true);
+}
+
 /* ---------- tra cứu ---------- */
 async function runSearch(raw) {
   const q = (raw || '').trim();
@@ -364,6 +400,7 @@ async function runSearch(raw) {
   state.tab = 0;
   state.results = SOURCES.map(() => ({ loading: true }));
   state.cursor = SOURCES.map(() => 0);
+  state.vis = null;
   state.pron = null;
   state.saved = null;
   render();
@@ -431,6 +468,11 @@ function onNormalKey(e) {
   if (e.altKey || e.metaKey) return;
   e.preventDefault();
 
+  if (state.vis != null) {
+    if (k === 'y' || k === 'v' || k === 'Enter') { copyVisual(); return; }
+    if (k === 'Escape') { setVisual(false); return; }
+  }
+
   // tổ hợp 2 phím
   if (state.pending === 'g') {
     clearPending();
@@ -463,6 +505,7 @@ function onNormalKey(e) {
     case 'G': setCursor(1e9); break;
     case 'g': state.count = ''; setPending('g'); break;
     case 'y': setPending('y'); break;
+    case 'v': onV(); break;
     case 'h': case 'H': case 'ArrowLeft': switchTab(state.tab - 1); break;
     case 'l': case 'L': case 'ArrowRight': case 'Tab': switchTab(state.tab + (e.shiftKey && k === 'Tab' ? -1 : 1)); break;
     case '/': case 'i': case 'a': setMode('insert'); break;

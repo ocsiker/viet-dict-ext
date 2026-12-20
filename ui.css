@@ -76,3 +76,6 @@ kbd, code { background: var(--kbd); border-radius: 4px; padding: 0 5px; font: 12
 #editor textarea { width: 100%; background: var(--kbd); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; resize: none; outline: none; }
 #editor textarea:focus { border-color: var(--accent); }
 #editor .eh { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
+.mode.visual { background: #a855f7; color: #1a0b24; }
+.item.sel { background: color-mix(in srgb, #a855f7 22%, transparent); border-left-color: #a855f7; }
+.item { user-select: text; }
